@@ -3726,6 +3726,11 @@ hookified@^1.15.0:
   resolved "https://registry.yarnpkg.com/hookified/-/hookified-1.15.1.tgz#b1fafeaa5489cdc29cb85546a8f837ed4ffbbcb6"
   integrity sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==
 
+hookified@^3.2.0:
+  version "3.3.0"
+  resolved "https://registry.yarnpkg.com/hookified/-/hookified-3.3.0.tgz#b6e23328ea16656a0ee929757809f11cbcd54375"
+  integrity sha512-7itCHBx6OrPuJRWo+0DpqQUg5D065a+njwbfZnjg6+Hkhvrsgbo5B9ZLRVn6EaAIzy94pqPp9YuOPPtfQsBg0Q==
+
 html-escaper@^2.0.0:
   version "2.0.2"
   resolved "https://registry.yarnpkg.com/html-escaper/-/html-escaper-2.0.2.tgz#dfd60027da36a36dfcbe236262c00a5822681453"
@@ -4635,6 +4640,13 @@ keyv@^5.6.0:
   integrity sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==
   dependencies:
     "@keyv/serialize" "^1.1.1"
+
+keyv@^6.2.0:
+  version "6.2.0"
+  resolved "https://registry.yarnpkg.com/keyv/-/keyv-6.2.0.tgz#5ad9f8bc6a7a0969911296b8cc1e6ebaf3de4219"
+  integrity sha512-stcmPgmJT57t6PEYcjgkYsNXz2f46tklCoT/fTTOR8MEEexWTbu836wYFHDXA5QbJPmYhcy8yAcJlbjEbLJkJw==
+  dependencies:
+    hookified "^3.2.0"
 
 kuler@^2.0.0:
   version "2.0.0"
