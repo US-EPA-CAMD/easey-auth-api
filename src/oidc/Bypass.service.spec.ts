@@ -15,7 +15,7 @@ let responseVals = {
   ['app.cdxSvcs']: '',
   ['app.mockPermissionsEnabled']: true,
   ['app.enableAllFacilities']: true,
-  ['app.tokenExpirationDurationMinutes']: 120,
+  ['app.tokenExpirationDurationMinutes']: 20,
 };
 
 jest.mock('rxjs', () => {
@@ -73,6 +73,25 @@ describe('BypassService', () => {
   });
 
   describe('generateToken', () => {
+    it('should generate an ISO UTC expiration', async () => {
+      const clock = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2026-10-20T15:42:42.000Z'));
+
+      try {
+        const token = await service.generateToken(
+          'user',
+          'session-id',
+          '127.0.0.1',
+          [],
+        );
+
+        expect(token.expiration).toBe('2026-10-20T16:02:42.000Z');
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
     it('adds a fresh 32-byte Base64URL nonce for identical inputs', async () => {
       const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 0, 1));
       try {
