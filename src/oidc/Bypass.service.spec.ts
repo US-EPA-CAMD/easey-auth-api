@@ -7,6 +7,7 @@ import { EaseyException } from '@us-epa-camd/easey-common/exceptions';
 import { BypassService } from '../oidc/Bypass.service';
 import { FacilityAccessWithCertStatementFlagDTO } from '../dtos/permissions.dto';
 import { UserRole } from '@us-epa-camd/easey-common/enums';
+import { decode } from 'js-base64';
 
 let responseVals = {
   ['app.env']: 'production',
@@ -71,20 +72,69 @@ describe('BypassService', () => {
     expect(service).toBeDefined();
   });
 
-  it('should generate an ISO UTC expiration', async () => {
-    const dateNowSpy = jest
-      .spyOn(Date, 'now')
-      .mockReturnValue(Date.parse('2026-10-20T15:42:42.000Z'));
+  describe('generateToken', () => {
+    it('should generate an ISO UTC expiration', async () => {
+      const clock = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.parse('2026-10-20T15:42:42.000Z'));
 
-    const token = await service.generateToken(
-      'user',
-      'session-id',
-      '127.0.0.1',
-      [],
-    );
+      try {
+        const token = await service.generateToken(
+          'user',
+          'session-id',
+          '127.0.0.1',
+          [],
+        );
 
-    expect(token.expiration).toBe('2026-10-20T16:02:42.000Z');
-    dateNowSpy.mockRestore();
+        expect(token.expiration).toBe('2026-10-20T16:02:42.000Z');
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    it('adds a fresh 32-byte Base64URL nonce for identical inputs', async () => {
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 0, 1));
+      try {
+        const roles = [UserRole.PREPARER];
+        const inputs = ['user', 'session-id', '127.0.0.1', roles] as const;
+        const first = await service.generateToken(...inputs);
+        const second = await service.generateToken(...inputs);
+        const [firstClaims, firstNonce] = decode(first.token).split('&nonce=');
+        const [secondClaims, secondNonce] = decode(second.token).split('&nonce=');
+
+        expect(firstClaims).toBe(secondClaims);
+        expect(first.token).not.toBe(second.token);
+        for (const nonce of [firstNonce, secondNonce]) {
+          expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
+          expect(Buffer.from(nonce, 'base64url')).toHaveLength(32);
+        }
+      } finally {
+        clock.mockRestore();
+      }
+    });
+  });
+
+  describe('extractUserFromValidatedBypassToken', () => {
+    it('returns the user fields without exposing the nonce', async () => {
+      const roles = [UserRole.PREPARER];
+      const { token, expiration } = await service.generateToken(
+        'user',
+        'session-id',
+        '127.0.0.1',
+        roles,
+      );
+
+      await expect(
+        service.extractUserFromValidatedBypassToken(token),
+      ).resolves.toEqual({
+        userId: 'USER',
+        sessionId: 'session-id',
+        expiration,
+        clientIp: '127.0.0.1',
+        facilities: [],
+        roles,
+      });
+    });
   });
 
   describe('getMockRoles', () => {
