@@ -4475,10 +4475,10 @@ jose@^4.15.4:
   resolved "https://registry.yarnpkg.com/jose/-/jose-4.15.9.tgz#9b68eda29e9a0614c042fa29387196c7dd800100"
   integrity sha512-1vUQX+IdDMVPj4k8kOxgUqlcK518yluMuGZwqlr44FS1ppZB/5GWh4rZG89erpOBOJjU/OBsnCVFfapsRz6nEA==
 
-js-base64@^3.9.10:
-  version "3.9.10"
-  resolved "https://registry.yarnpkg.com/js-base64/-/js-base64-3.9.10.tgz#bd7b2f3da2e213b7f81d77be77c3b97e6f09906e"
-  integrity sha512-XDQbwx7/EfGJwLTer+lFIA0OD38pZ/VtRcII4KgeflAP4IwQyB7raVMF6I0f3ai+w28D9do97ggR6ARG0627Mw==
+js-base64@^3.9.11:
+  version "3.9.11"
+  resolved "https://registry.yarnpkg.com/js-base64/-/js-base64-3.9.11.tgz#09898ecb49596c6646a8cb7d6861dc887c58f1ce"
+  integrity sha512-5reCJYPiIOJl+K3uUO/++s/Rylw+aoMSHur11GZ2vN85gJ0/gYyNxUU6Zi6oKABmrmvJTwpme3Z8pCGLcOVu9A==
 
 js-tokens@^4.0.0:
   version "4.0.0"
