@@ -3732,7 +3732,7 @@ helmet@^8.3.0:
   resolved "https://registry.yarnpkg.com/helmet/-/helmet-8.3.0.tgz#3842eea921e7c7015d11f217910c710c434efb26"
   integrity sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w==
 
-hookified@^3.1.0:
+hookified@^3.1.0, hookified@^3.2.0:
   version "3.3.1"
   resolved "https://registry.yarnpkg.com/hookified/-/hookified-3.3.1.tgz#cf80b19b593f0fed2ac58abe3da001fcff55160c"
   integrity sha512-ORUEDMQ9CkwDKKg4hAwMiCQ4famgD9kSsVzpfsDlyviBRWJ1As3M9yaJvpIH702Ru7MJGFnOLeabeHKxwqE/5A==
@@ -4646,6 +4646,13 @@ keyv@^5.6.0:
   integrity sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==
   dependencies:
     "@keyv/serialize" "^1.1.1"
+
+keyv@^6.2.0:
+  version "6.2.0"
+  resolved "https://registry.yarnpkg.com/keyv/-/keyv-6.2.0.tgz#5ad9f8bc6a7a0969911296b8cc1e6ebaf3de4219"
+  integrity sha512-stcmPgmJT57t6PEYcjgkYsNXz2f46tklCoT/fTTOR8MEEexWTbu836wYFHDXA5QbJPmYhcy8yAcJlbjEbLJkJw==
+  dependencies:
+    hookified "^3.2.0"
 
 kuler@^2.0.0:
   version "2.0.0"
