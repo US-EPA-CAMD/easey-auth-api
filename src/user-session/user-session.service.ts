@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { withMasterConnection } from '@us-epa-camd/easey-common/connection';
 import { EaseyException } from '@us-epa-camd/easey-common/exceptions';
-import { DataSource, EntityManager, ILike } from 'typeorm';
+import { DataSource, EntityManager, ILike, Raw } from 'typeorm';
 import { v4 as uuid } from 'uuid';
 
 import { UserCheckOut } from '../entities/user-check-out.entity';
@@ -40,23 +40,34 @@ export class UserSessionService {
     if (!sessionRecord) {
       throw new EaseyException(
         new Error('No session record exists for given token'),
-        HttpStatus.BAD_REQUEST,
+        HttpStatus.UNAUTHORIZED,
       );
     }
 
+    if (this.isSessionTokenExpired(sessionRecord, false)) {
+      throw this.expiredSessionError(sessionRecord.sessionId);
+    }
+
     const activeDate = new Date().toISOString();
-    // Prevent a heartbeat read before rotation from updating afterward.
+    const currentSession = {
+      sessionId: sessionRecord.sessionId,
+      securityToken: token,
+      tokenVersion: sessionRecord.tokenVersion,
+    };
+    // Recheck expiry and token version on the write, not just on the read.
     const updateResult = await this.repository.update(
       {
-        sessionId: sessionRecord.sessionId,
-        securityToken: token,
-        tokenVersion: sessionRecord.tokenVersion,
+        ...currentSession,
+        tokenExpiration: Raw((column) => `${column} > clock_timestamp()`),
       },
       { lastActivity: activeDate },
     );
 
     if (updateResult.affected === 0) {
-      // A concurrent refresh made this heartbeat stale; skip checkout activity too.
+      // A still-current token failed the expiry check; a rotated token is a no-op.
+      if (await this.repository.existsBy(currentSession)) {
+        throw this.expiredSessionError(sessionRecord.sessionId);
+      }
       return;
     }
 
@@ -130,22 +141,26 @@ export class UserSessionService {
       securityToken: token,
     });
 
-    if (sessionRecord) {
-      if (this.isSessionTokenExpired(sessionRecord, applyThreshold) === false) {
-        return sessionRecord;
-      }
-
+    if (!sessionRecord) {
       throw new EaseyException(
-        new Error('Session associated with token has expired'),
-        HttpStatus.BAD_REQUEST,
-        { sessionId: sessionId },
+        new Error('No existing session for the provided security token'),
+        HttpStatus.UNAUTHORIZED,
+        { sessionId },
       );
     }
 
-    throw new EaseyException(
-      new Error('No existing session for the provided security token'),
-      HttpStatus.BAD_REQUEST,
-      { sessionId: sessionId },
+    if (this.isSessionTokenExpired(sessionRecord, applyThreshold)) {
+      throw this.expiredSessionError(sessionId);
+    }
+
+    return sessionRecord;
+  }
+
+  private expiredSessionError(sessionId: string): EaseyException {
+    return new EaseyException(
+      new Error('Session associated with token has expired'),
+      HttpStatus.UNAUTHORIZED,
+      { sessionId },
     );
   }
 
