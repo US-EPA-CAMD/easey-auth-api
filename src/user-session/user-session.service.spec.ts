@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { HttpStatus } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { LoggerModule } from '@us-epa-camd/easey-common/logger';
@@ -43,6 +44,7 @@ describe('User Session Service', () => {
             insert: jest.fn(),
             findOne: jest.fn(),
             findOneBy: jest.fn(),
+            existsBy: jest.fn(),
             remove: jest.fn(),
             update: jest.fn(),
           }),
@@ -83,22 +85,26 @@ describe('User Session Service', () => {
       expect(returned).toEqual(session);
     });
 
-    it('should error if a session is invalid', async () => {
+    it('should reject an expired session as unauthorized', async () => {
       const session = new UserSession();
       session.tokenExpiration = new Date('1000-01-01T00:00:00.000Z');
       mockRepo.findOneBy = jest.fn().mockResolvedValue(session);
 
-      expect(async () => {
-        await service.isValidSessionForToken('', '');
-      }).rejects.toThrow();
+      await expect(
+        service.isValidSessionForToken('', '', false),
+      ).rejects.toMatchObject({
+        status: HttpStatus.UNAUTHORIZED,
+      });
     });
 
-    it('should error if a session is invalid', async () => {
+    it('should reject a missing or mismatched session as unauthorized', async () => {
       mockRepo.findOneBy = jest.fn().mockResolvedValue(null);
 
-      expect(async () => {
-        await service.isValidSessionForToken('', '');
-      }).rejects.toThrow();
+      await expect(
+        service.isValidSessionForToken('', '', false),
+      ).rejects.toMatchObject({
+        status: HttpStatus.UNAUTHORIZED,
+      });
     });
   });
 
@@ -136,18 +142,31 @@ describe('User Session Service', () => {
   });
 
   describe('refreshLastActivity', () => {
-    it('should update only last activity when the token is still current', async () => {
-      jest.spyOn(service, 'returnManager').mockReturnValue({
-        findOne: jest.fn().mockResolvedValue(undefined),
-      } as any);
+    const now = '2026-01-01T00:00:00.000Z';
+    let session: UserSession;
+    let findCheckOut: jest.Mock;
 
-      const session = new UserSession();
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date(now) });
+
+      session = new UserSession();
       session.sessionId = 'session-id';
       session.securityToken = 'token';
       session.tokenVersion = 2;
-      mockRepo.findOne = jest.fn().mockResolvedValue(session);
+      session.tokenExpiration = new Date('2026-01-01T00:00:30.000Z');
+      jest.spyOn(mockRepo, 'findOne').mockResolvedValue(session);
       mockRepo.update = jest.fn().mockResolvedValue({ affected: 1 });
+      findCheckOut = jest.fn();
+      jest.spyOn(service, 'returnManager').mockReturnValue({
+        findOne: findCheckOut,
+      } as any);
+    });
 
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should update only last activity even inside the token refresh threshold', async () => {
       await service.refreshLastActivity('token');
 
       expect(mockRepo.update).toHaveBeenCalledWith(
@@ -155,25 +174,55 @@ describe('User Session Service', () => {
           sessionId: 'session-id',
           securityToken: 'token',
           tokenVersion: 2,
+          tokenExpiration: expect.anything(),
         },
-        {
-          lastActivity: expect.any(String),
-        },
+        { lastActivity: now },
       );
+      expect(findCheckOut).toHaveBeenCalled();
+    });
+
+    it.each(['2025-12-31T23:59:00.000Z', now])(
+      'should reject an expired token without updating activity (expires at %s)',
+      async (expiration) => {
+        session.tokenExpiration = new Date(expiration);
+
+        await expect(
+          service.refreshLastActivity('token'),
+        ).rejects.toMatchObject({ status: HttpStatus.UNAUTHORIZED });
+        expect(mockRepo.update).not.toHaveBeenCalled();
+        expect(findCheckOut).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should reject an unknown token without updating activity', async () => {
+      jest.spyOn(mockRepo, 'findOne').mockResolvedValue(null);
+
+      await expect(
+        service.refreshLastActivity('unknown'),
+      ).rejects.toMatchObject({
+        status: HttpStatus.UNAUTHORIZED,
+      });
+      expect(mockRepo.update).not.toHaveBeenCalled();
+      expect(findCheckOut).not.toHaveBeenCalled();
+    });
+
+    it('should reject a token that expires before the activity update', async () => {
+      mockRepo.update = jest.fn().mockResolvedValue({ affected: 0 });
+      jest.spyOn(mockRepo, 'existsBy').mockResolvedValue(true);
+
+      await expect(service.refreshLastActivity('token')).rejects.toMatchObject({
+        status: HttpStatus.UNAUTHORIZED,
+      });
+      expect(findCheckOut).not.toHaveBeenCalled();
     });
 
     it('should ignore a heartbeat when the token changes before the update', async () => {
-      const session = new UserSession();
-      session.sessionId = 'session-id';
-      session.securityToken = 'old-token';
-      mockRepo.findOne = jest.fn().mockResolvedValue(session);
       mockRepo.update = jest.fn().mockResolvedValue({ affected: 0 });
-      const findCheckOut = jest.fn();
-      jest.spyOn(service, 'returnManager').mockReturnValue({
-        findOne: findCheckOut,
-      } as any);
+      jest.spyOn(mockRepo, 'existsBy').mockResolvedValue(false);
 
-      await expect(service.refreshLastActivity('old-token')).resolves.toBeUndefined();
+      await expect(
+        service.refreshLastActivity('token'),
+      ).resolves.toBeUndefined();
       expect(findCheckOut).not.toHaveBeenCalled();
     });
   });
